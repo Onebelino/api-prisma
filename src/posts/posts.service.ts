@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, Injectable } from '@nestjs/common';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -12,6 +12,7 @@ export class PostsService {
   
   // posts.service.ts
 async create(title: string, content: string, publishedAt: Date, authorId: number) {
+  
   return this.prisma.post.create({
     data: {
       title,
@@ -22,17 +23,28 @@ async create(title: string, content: string, publishedAt: Date, authorId: number
   });
 }
 
-  findAll(): Promise<Post> {
-    return this.prisma.post.findMany();
-  }
+ async findAll(authorId?: number, date?: string) {
+  return this.prisma.post.findMany({
+    where: {
+      authorId: authorId ? Number(authorId) : undefined,
+      publishedAt: date
+        ? { gte: new Date(date), lt: new Date(`${date}T23:59:59`) }
+        : undefined,
+    },
+    include: { author: true },
+  });
+}
 
   findOne(id: number) {
-    return `This action returns a #${id} post`;
+    return this.prisma.post.findUnique({
+      where: { id },
+    });
   }
 
   async update(id: number, data: UpdatePostDto) {
-    if (!id) {
-      throw new Error(`Não há author com o ${id} (${id} not found`);
+    const post = await this.prisma.post.findUnique({ where: { id } });
+    if (!post) {
+      throw new HttpException(`POST_NOT_FOUND`, 404);
     }
     return this.prisma.post.update({
       where: { id },
